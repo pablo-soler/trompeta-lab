@@ -1,0 +1,7 @@
+const assert=require('node:assert/strict');require('../docs/music.js');const M=globalThis.Music;
+assert.equal(M.name(60),'Do');assert.equal(M.name(58),'Si♭');assert.equal(M.name(60+2),'Re');assert.equal(M.octave(58),3);assert.equal(M.fingers[60],'');assert.equal(M.fingers[62],'13');assert.equal(M.fingers[64],'12');assert.equal(M.fingers[65],'1');assert.equal(M.fingers[67],'');
+for(const sr of [44100,48000])for(const midi of [45,52,58,60,62,69,77,82])for(const offset of [-20,0,20]){const hz=M.frequency(midi)*2**(offset/1200),arr=Float32Array.from({length:4096},(_,i)=>.22*Math.sin(2*Math.PI*hz*i/sr)+.12*Math.sin(4*Math.PI*hz*i/sr)+.05*Math.sin(6*Math.PI*hz*i/sr));const p=M.pitch(arr,sr);assert.ok(p);const cents=1200*Math.log2(p/hz);assert.ok(Math.abs(cents)<4,`${sr} MIDI ${midi}: ${cents} cents`)}
+assert.equal(M.pitch(new Float32Array(4096),48000),null);assert.equal(M.pitch(Float32Array.from({length:4096},(_,i)=>.001*Math.sin(i)),48000),null);
+let seed=42;const noise=Float32Array.from({length:4096},()=>{seed=(seed*1664525+1013904223)>>>0;return(seed/2**32-.5)*.2});assert.equal(M.pitch(noise,48000),null);
+assert.ok(M.match(60.15,60,false,25));assert.ok(!M.match(61,60,false,25));assert.ok(!M.match(72,60,false,25));assert.ok(M.match(72.1,60,true,25));assert.ok(!M.match(73,60,true,25));assert.ok(!M.match(60.3,60,false,25));
+console.log('Passed: transposition, fingerings, 48 synthesized pitch cases, silence/noise, octave and tolerance matching.');
