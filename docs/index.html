@@ -589,7 +589,7 @@ main[data-view=piano]{max-width:none}
 </div><div class="dots" id="dots" aria-label="Progreso"></div><p id="screenAwake" hidden>Pantalla activa durante la práctica</p></div><div class="buttons practice-actions"><button class="secondary" id="previewSong" type="button" hidden>Escuchar melodía</button><button class="primary" id="start">Empezar</button><div class="note-navigation" id="noteNavigation" aria-label="Navegar entre notas" role="group" hidden><button class="secondary" id="previousNote" type="button">Anterior</button><button class="primary" id="nextNote" type="button">Siguiente</button></div><button class="secondary" id="replay" hidden aria-label="Volver a escuchar"><span aria-hidden="true">↻</span><span class="replay-label">Escuchar</span></button><button class="icon-btn" id="stop" hidden aria-label="Detener práctica">■</button></div><details class="song-sources" id="songSources" hidden><summary>Referencias</summary><p id="sourceArtist"></p><a id="songOriginal" target="_blank" rel="noopener noreferrer">Grabación en YouTube</a><a id="songSource" target="_blank" rel="noopener noreferrer">Partitura de referencia</a></details></div>
 <div class="mode" id="piano" role="tabpanel" aria-labelledby="tab-piano" hidden>
   <div class="panel-head"><div class="with-help"><h2>Piano libre</h2><button type="button" class="info" aria-label="Cómo usar el piano" data-help="piano">i</button></div><div class="piano-actions">
-    <button class="secondary" id="soundOptions" type="button" aria-controls="pianoOptions" aria-expanded="false" aria-label="Sonido, duración y teclado"><span id="soundSummary">Piano · 1 s</span></button>
+    <button class="secondary" id="soundOptions" type="button" aria-controls="pianoOptions" aria-expanded="false" aria-label="Sonido, duración y teclado"><span id="soundSummary">Piano · Hasta soltar</span></button>
     <button class="secondary" id="repeatNote" type="button" aria-label="Repetir nota">↻<span>Repetir nota</span></button></div></div>
   <div class="piano-settings" id="pianoOptions" hidden>
     <label>Sonido<select id="pianoSound">
@@ -597,9 +597,9 @@ main[data-view=piano]{max-width:none}
       <option value="organ">Órgano</option><option value="sine">Tono puro</option>
     </select></label>
     <label>Duración<select id="pianoDuration">
-      <option value=".35">Corta · 0,35 s</option><option value="1" selected>Normal · 1 s</option>
-      <option value="2">Larga · 2 s</option><option value="4">Larga · 4 s</option>
-      <option value="hold">Hasta soltar</option>
+      <option value="hold" selected>Hasta soltar</option>
+      <option value=".35">Fija · 0,35 s</option><option value="1">Fija · 1 s</option>
+      <option value="2">Fija · 2 s</option><option value="4">Fija · 4 s</option>
     </select></label>
     <label>Teclado<select id="pianoLayout">
       <option value="es">Ampliado · ES</option><option value="us">Ampliado · US</option>
@@ -662,4 +662,4 @@ main[data-view=piano]{max-width:none}
   <button type="button" id="scoreFit" aria-label="Ajustar partitura al ancho" title="Volver al ajuste automático">Ajustar</button>
   <button type="button" id="scoreLarger" aria-label="Ampliar partitura">+</button>
 </div><button class="icon-btn" id="closeScore" aria-label="Cerrar partitura" autofocus>×</button></header>
-<div class="score-body" id="scoreBody"></div><div id="scoreReadout" hidden><strong id="scoreStatus"></strong><span id="scorePitch"></span></div><div class="score-bar"><button class="secondary" id="scoreListen">Escuchar melodía</button><button class="primary" id="scorePractice">Practicar</button><button class="secondary" id="scorePrev" hidden>Anterior</button><button class="primary" id="scoreNext" hidden>Siguiente</button><button class="secondary" id="scoreStop" hidden>Detener práctica</button></div></dialog><script src="music.js?v=17"></script><script src="songs.js?v=17"></script><script src="practice.js?v=17"></script><script src="metronome.js?v=17"></script><script src="app.js?v=17"></script><script src="exercise-catalog.js?v=17"></script></body></html>
+<div class="score-body" id="scoreBody"></div><div id="scoreReadout" hidden><strong id="scoreStatus"></strong><span id="scorePitch"></span></div><div class="score-bar"><button class="secondary" id="scoreListen">Escuchar melodía</button><button class="primary" id="scorePractice">Practicar</button><button class="secondary" id="scorePrev" hidden>Anterior</button><button class="primary" id="scoreNext" hidden>Siguiente</button><button class="secondary" id="scoreStop" hidden>Detener práctica</button></div></dialog><script src="music.js?v=17"></script><script src="songs.js?v=17"></script><script src="practice.js?v=17"></script><script src="metronome.js?v=17"></script><script src="app.js?v=17.1"></script><script src="exercise-catalog.js?v=17"></script></body></html>

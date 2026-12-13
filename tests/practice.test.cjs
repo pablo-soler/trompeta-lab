@@ -118,6 +118,20 @@ function harness(micAvailable=true, {session = new Map(), wakeLock} = {}){
  assert.deepEqual([...t.pianoVoices.keys()],['a','d']);
  t.stopPiano();
  assert.equal(t.pianoVoices.size,0);
+ for (const timbre of ['soft','brass','organ','sine']) {
+   els.pianoSound.value = timbre;
+   await t.playPianoNote(60,'a');
+   const note = t.pianoVoices.get('a');
+   assert.equal(note.seconds,0);
+   assert.equal(note.timer,undefined);
+   const stops = [];
+   for (const osc of note.oscillators) osc.stop = time => stops.push(time);
+   piano.context.currentTime += 3;
+   t.releasePianoKey('a');
+   assert.equal(stops.length,note.oscillators.length);
+   assert.ok(stops.every(time => time > piano.context.currentTime && time < piano.context.currentTime + .25));
+   assert.equal(t.pianoVoices.size,0);
+ }
  els.pianoDuration.value = '2';
  await t.playPianoNote(60,'a');
  t.releasePianoKey('a');

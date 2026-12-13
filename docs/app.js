@@ -171,7 +171,12 @@ function bindKey(key, midi) {
   for (const type of ['pointerup','pointercancel','lostpointercapture']) {
     key.addEventListener(type, e => releasePianoKey('pointer-' + e.pointerId + '-' + midi, type === 'pointercancel'));
   }
-  // Native keyboard / assistive activation without a pointer event.
+  key.addEventListener('keydown', e => {
+    if (e.key !== ' ' && e.key !== 'Enter') return;
+    e.preventDefault();
+    if (!e.repeat) playPianoNote(midi,e.code || e.key);
+  });
+  // Assistive activation without a key or pointer event.
   key.addEventListener('click', e => { if (!e.detail) playPianoNote(midi); });
 }
 
@@ -181,9 +186,11 @@ function releasePianoKey(id, force = false) {
   pianoVoices.delete(id);
   clearTimeout(voice.timer);
   if (voice.out && !voice.finished) {
-    const now = ctx.currentTime;
-    voice.out.gain.setTargetAtTime(0, now, .012);
-    for (const osc of voice.oscillators) osc.stop(now + .08);
+    // Let even a quick tap reach its attack, then damp the released note.
+    const release = force ? ctx.currentTime : Math.max(ctx.currentTime, voice.attackEnd);
+    const tail = force ? .012 : voice.tail;
+    voice.out.gain.setTargetAtTime(0, release, tail);
+    for (const osc of voice.oscillators) osc.stop(release + 7 * tail);
   }
   if (![...pianoVoices.values()].some(other => other.midi === voice.midi)) {
     pianoKeys.get(voice.midi).classList.remove('playing');
@@ -218,6 +225,9 @@ async function playPianoNote(midi, id = 'repeat') {
     organ: [.48,.27,.03,.17,0,.05], sine: [1]
   }[timbre];
   const now = ac.currentTime;
+  const attack = timbre === 'brass' ? .035 : timbre === 'soft' ? .006 : .015;
+  voice.attackEnd = now + Math.max(.03, attack);
+  voice.tail = {soft:.032, brass:.018, organ:.012, sine:.01}[timbre];
   const out = voice.out = ac.createGain();
   out.gain.value = Number($('volume').value) * .0018;
   out.connect(ac.destination);
@@ -225,7 +235,6 @@ async function playPianoNote(midi, id = 'repeat') {
   harmonics.forEach((amp,i) => {
     if (!amp) return;
     const oscillator = ac.createOscillator(), gain = ac.createGain();
-    const attack = timbre === 'brass' ? .045 : timbre === 'soft' ? .006 : .015;
     oscillator.frequency.value = freq(midi) * (i+1);
     gain.gain.setValueAtTime(0,now);
     gain.gain.linearRampToValueAtTime(amp,now + attack);
@@ -250,7 +259,7 @@ async function playPianoNote(midi, id = 'repeat') {
 function updateSoundSummary() {
   const name = {soft:'Piano',brass:'Trompeta',organ:'Órgano',sine:'Tono puro'}[$('pianoSound').value];
   const duration = Number($('pianoDuration').value);
-  $('soundSummary').textContent = name + ' · ' + (duration ? duration.toLocaleString('es-ES') + ' s' : 'Al soltar');
+  $('soundSummary').textContent = name + ' · ' + (duration ? duration.toLocaleString('es-ES') + ' s' : 'Hasta soltar');
 }
 $('soundOptions').onclick = () => {
   const panel = $('pianoOptions');
@@ -1250,8 +1259,11 @@ function syncSoundSwitch() {
   button.innerHTML = '<span class="switch-option'+(brass?' chosen':'')+'" aria-hidden="true">🎺</span><span class="switch-track" aria-hidden="true"><i></i></span><span class="switch-option'+(brass?'':' chosen')+'" aria-hidden="true">🎹</span>';
 }
 const preferenceIds=['sound','volume','reference','tolerance','exercise','response','valveGroup','pianoSound','pianoDuration','pianoLayout'];
-function savePreferences(){try{localStorage.setItem('trompeta-preferences',JSON.stringify({...Object.fromEntries(preferenceIds.map(k=>[k,$(k).value])),concertView,switchDefaults:1}))}catch{}}
-try{const saved=JSON.parse(localStorage.getItem('trompeta-preferences')||'{}');concertView=saved.concertView===true;for(const id of preferenceIds)if(saved[id]!==undefined){const el=$(id);el.value=String(saved[id]);if(!el.value)el.value=el.tagName==='SELECT'?el.options[0].value:id==='volume'?'60':'440'}if(saved.switchDefaults!==1){$('response').value='trumpet';$('sound').value='brass'}a=Math.min(450,Math.max(430,Number($('reference').value)||440));$('reference').value=a}catch{$('response').value='trumpet';$('sound').value='brass'}
+function savePreferences(){try{localStorage.setItem('trompeta-preferences',JSON.stringify({...Object.fromEntries(preferenceIds.map(k=>[k,$(k).value])),concertView,switchDefaults:1,holdDefault:true}))}catch{}}
+try{const saved=JSON.parse(localStorage.getItem('trompeta-preferences')||'{}');
+  // The earlier app saved its one-second default even on visits to Practice.
+  if (!saved.holdDefault && saved.pianoDuration === '1') saved.pianoDuration = 'hold';
+  concertView=saved.concertView===true;for(const id of preferenceIds)if(saved[id]!==undefined){const el=$(id);el.value=String(saved[id]);if(!el.value)el.value=el.tagName==='SELECT'?el.options[0].value:id==='volume'?'60':'440'}if(saved.switchDefaults!==1){$('response').value='trumpet';$('sound').value='brass'}a=Math.min(450,Math.max(430,Number($('reference').value)||440));$('reference').value=a}catch{$('response').value='trumpet';$('sound').value='brass'}
 $('response').addEventListener('change',()=>{goodSince=0;goodFrames=0;history=[]});
 for(const id of preferenceIds)$(id).addEventListener('change',()=>{syncSoundSwitch();savePreferences()});
 $('soundToggle').onclick = () => {
@@ -1283,7 +1295,7 @@ const help = {
   notation: 'Elige Si♭ para leer la partitura de trompeta o Do para ver la nota que suena en el piano, un tono más baja. La digitación y el audio se mantienen.',
   valves: 'Pulsa solo los círculos oscuros. Usa el índice para el 1, el corazón para el 2 y el anular para el 3. «Al aire» o 0 significa que no pulsas ninguno.',
   cents: 'Un semitono tiene 100 cents. Apunta al centro, 0. Si la aguja está a la izquierda, sube un poco la nota. Si está a la derecha, bájala.',
-  piano: 'En el ordenador, Z X C V B N M son las blancas graves y S D G H J las negras. Sigue con Q W E R T Y U y los números 2 3 5 6 7. Elige «Hasta soltar» para sostener acordes. La ficha muestra la última nota pulsada.',
+  piano: 'En el ordenador, Z X C V B N M son las blancas graves y S D G H J las negras. Sigue con Q W E R T Y U y los números 2 3 5 6 7. Con «Hasta soltar», cada nota dura mientras mantengas pulsada su tecla. La ficha muestra la última nota pulsada.',
   tempo: 'Los BPM son pulsos por minuto. A 60 BPM oyes un pulso por segundo. El acento marca el primer pulso de cada grupo.',
 };
 function explanation(key) {

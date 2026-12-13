@@ -12,7 +12,7 @@ El audio se analiza en el navegador. Los ajustes y ejercicios favoritos se guard
 
 ## Piano y repertorio
 
-En **Piano**, abre el control que muestra el sonido y la duración para cambiar el timbre, el volumen y la distribución del teclado. Elige **Hasta soltar** para mantener acordes. La ficha de digitación sigue la última nota pulsada que todavía esté sonando.
+En **Piano**, abre el control que muestra el sonido y la duración para cambiar el timbre, el volumen y la distribución del teclado. Por defecto, **Hasta soltar** hace que cada nota dure mientras mantienes pulsada la tecla. Funciona con los cuatro sonidos y permite soltar cada nota del acorde por separado. También puedes elegir una duración fija. La ficha de digitación sigue la última nota pulsada que todavía esté sonando.
 
 | Registro inicial | Teclas blancas | Teclas negras |
 | --- | --- | --- |
