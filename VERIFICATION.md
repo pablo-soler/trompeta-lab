@@ -31,3 +31,10 @@ Browser QA: exercised new mode/group selection, missing-microphone feedback, old
 ## Instrument switches — 2026-11-12
 
 Replaced the response dropdown with an accessible icon switch for trumpet/voice. Added a separate trumpet/piano sound switch in Settings. Both default to trumpet on migration and new visits, then retain the visitor's subsequent choices. Response switching remains disabled during an exercise. Browser checked both switches and persistence after reload; the 320 px layout has no horizontal overflow.
+
+## Interface, polyphonic piano and song reader — 2026-12-13
+
+- Checked header and menu alignment and page overflow in Chromium at 320, 360, 390, 600, 768, 980, 1100, 1280 and 1600 CSS pixels. Verified the full-width piano can scroll and change key size.
+- Checked search, favorites, backdrop dismissal, keyboard and touch help, notation, the new song and switching exercises during playback. Tested score magnification and automatic fit in portrait, landscape and desktop layouts.
+- Verified six simultaneous sine pitches using a Web Audio analyser, independent release of four pitches, silence after key-up, the four timbres, timed playback, layout switching, persistence and a simulated three-touch chord. Tested the tuner with a generated 440 Hz signal.
+- Physical instruments, hardware keyboard rollover, mobile devices and Safari audio were not tested. The available Windows WebKit build lacked Web Audio.

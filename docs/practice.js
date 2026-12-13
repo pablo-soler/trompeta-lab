@@ -2,7 +2,7 @@
 const groups={'':[60,67,72,76,79],'2':[59,66,71,75,78],'1':[58,65,70,74,77],'12':[57,64,69,73],'23':[56,63,68],'13':[55,62],'123':[54,61]};
 const cMajor = [60, 62, 64, 65, 67, 69, 71, 72];
 const fiveNotes = cMajor.slice(0, 5);
-const guided=type=>['pairs-up','pairs-down','chromatic-up','chromatic-down','whole-tone-round-trip','chromatic-round-trip','five-note-round-trip','major-round-trip','major-arpeggio','major-thirds','long-tones','cumulative-chromatic','harmonics','lloraras','gardenias'].includes(type);
+const guided=type=>!!root.Songs?.get(type)||['pairs-up','pairs-down','chromatic-up','chromatic-down','whole-tone-round-trip','chromatic-round-trip','five-note-round-trip','major-round-trip','major-arpeggio','major-thirds','long-tones','cumulative-chromatic','harmonics'].includes(type);
 const longToneHoldMs = 3000;
 function upAndBack(notes) {
   return [...notes, ...notes.slice(0, -1).reverse()];

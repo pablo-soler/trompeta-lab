@@ -36,6 +36,10 @@
     choose.append(title, summary);
     if (exercise.value === value) choose.setAttribute('aria-current', 'true');
     choose.onclick = () => {
+      if (exercise.value === value) { dialog.close(); return; }
+      if (window.Songs.get(location.hash.slice(1))) {
+        history.replaceState(null, '', location.pathname + location.search + (window.Songs.get(value) ? '#' + value : ''));
+      }
       exercise.value = value;
       exercise.dispatchEvent(new Event('change', {bubbles: true}));
       dialog.close();
@@ -96,9 +100,33 @@
     };
   }
   search.addEventListener('input', filterResults);
+  function updateChoice() {
+    const option = exercise.selectedOptions[0];
+    $('exerciseCategory').textContent = option.parentElement.label;
+    $('exerciseName').textContent = option.textContent;
+  }
+  updateChoice();
+  exercise.addEventListener('change',updateChoice);
+  for (const id of ['notationBb','notationC','readerBb','readerC']) {
+    $(id).addEventListener('click',updateChoice);
+  }
   $('openExercises').onclick = () => {
-    render();
+    search.value = '';
+    filters[0].click();
     dialog.showModal();
+    if (matchMedia('(pointer: fine)').matches) search.focus();
   };
+  // Only dismiss a click that starts and ends on the backdrop.
+  function outside(e) {
+    const r = dialog.getBoundingClientRect();
+    return e.target === dialog && (e.clientX < r.left || e.clientX > r.right ||
+      e.clientY < r.top || e.clientY > r.bottom);
+  }
+  let onBackdrop = false;
+  dialog.addEventListener('pointerdown', e => { onBackdrop = outside(e); });
+  dialog.addEventListener('click', e => {
+    if (onBackdrop && outside(e)) dialog.close();
+    onBackdrop = false;
+  });
   $('closeExercises').onclick = () => dialog.close();
 })();

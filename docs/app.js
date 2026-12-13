@@ -7,7 +7,12 @@ let resumeMic = false, reconnectMic = false, micTrack, micTimer, screenLock, scr
 const freq=m=>M.frequency(m,a),full=m=>M.name(m)+M.octave(m),svgNS='http://www.w3.org/2000/svg';
 function timer(fn,ms){const id=setTimeout(fn,ms);timers.push(id);return id}function clearTimers(){timers.forEach(clearTimeout);timers=[]}
 function node(tag,attrs){const n=document.createElementNS(svgNS,tag);Object.entries(attrs).forEach(([k,v])=>n.setAttribute(k,v));return n}
-function staff(m, writtenName = M.name(m)){const s=$('staff');s.replaceChildren();for(let i=0;i<5;i++)s.append(node('line',{x1:12,x2:298,y1:27+i*10,y2:27+i*10,stroke:'#c3c8be','stroke-width':1}));const clef=node('text',{x:24,y:66,'font-size':53,fill:'#7a847a','font-family':'serif'});clef.textContent='𝄞';s.append(clef);
+function staff(m, writtenName = m === null ? '' : M.name(m)){const s=$('staff');s.replaceChildren();for(let i=0;i<5;i++)s.append(node('line',{x1:12,x2:298,y1:27+i*10,y2:27+i*10,stroke:'#c3c8be','stroke-width':1}));const clef=node('text',{x:24,y:66,'font-size':53,fill:'#7a847a','font-family':'serif'});clef.textContent='𝄞';s.append(clef);
+if (m === null) {
+  s.setAttribute('viewBox','0 0 310 92');
+  s.setAttribute('aria-label','Esperando una nota');
+  return;
+}
 const letter=['Do','Re','Mi','Fa','Sol','La','Si'].indexOf(writtenName.replace(/[♯♭]/g,'')),diatonic=(M.octave(m)-4)*7+letter,y=77-diatonic*5;
 for(let yy=77;yy<=y;yy+=10)s.append(node('line',{x1:148,x2:180,y1:yy,y2:yy,stroke:'#7a847a','stroke-width':1}));for(let yy=17;yy>=y;yy-=10)s.append(node('line',{x1:148,x2:180,y1:yy,y2:yy,stroke:'#7a847a','stroke-width':1}));
 s.append(node('ellipse',{cx:164,cy:y,rx:8,ry:5.5,fill:'#d75835',transform:'rotate(-18 164 '+y+')'}));const stemDown=y<47;s.append(node('line',{x1:stemDown?157:171,x2:stemDown?157:171,y1:y,y2:y+(stemDown?29:-29),stroke:'#d75835','stroke-width':2}));s.setAttribute('viewBox','0 '+Math.min(0,y-10)+' 310 '+(Math.max(92,y+12)-Math.min(0,y-10)));if(/[♯♭]/.test(writtenName)){const t=node('text',{x:135,y:y+5,fill:'#d75835','font-size':22});t.textContent=writtenName.includes('♯')?'♯':'♭';s.append(t)}s.setAttribute('aria-label',writtenName+M.octave(m)+' en clave de sol')}
@@ -23,10 +28,7 @@ function setNote(m) {
   $('fingering').textContent = fingers === undefined ? (hasNote ? 'Fuera de registro' : '—') : fingers ? fingers.split('').join(' + ') : 'Al aire';
   $('valves').setAttribute('aria-label', fingers === undefined ? (hasNote ? 'Fuera del registro incluido' : 'Esperando una nota') : fingers ? 'Pulsa ' + fingers.split('').join(', ') : 'Sin pulsar pistones');
   if (hasNote) staff(displayMidi(m), displayName(m));
-  else {
-    $('staff').replaceChildren();
-    $('staff').setAttribute('aria-label', 'Sin nota');
-  }
+  else staff(null);
   for (const [midi, key] of pianoKeys) {
     key.classList.toggle('selected', midi === m);
     key.setAttribute('aria-pressed', String(midi === m));
@@ -49,7 +51,7 @@ function buildKeyboard() {
     key.setAttribute('aria-label', full(midi) + ' en piano, ' + full(midi + 2) + ' en trompeta');
     if (black) blackKeys.push({ key, left: whiteNotes.length });
     else whiteNotes.push(midi);
-    key.addEventListener('click', () => playPianoNote(midi));
+    bindKey(key,midi);
     pianoKeys.set(midi, key);
     board.append(key);
   }
@@ -59,9 +61,19 @@ function buildKeyboard() {
   }
 }
 function labelKeyboard() {
+  const shortcuts = keyboardMap();
+  updatePlayingNotes();
   for (const [midi,key] of pianoKeys) {
     const pitch = displayMidi(midi);
-    key.textContent = M.name(pitch);
+    const letter = shortcuts.get(midi);
+    key.textContent = '';
+    if (letter) {
+      const shortcut = document.createElement('kbd');
+      shortcut.textContent = letter.toUpperCase();
+      key.append(shortcut);
+      key.setAttribute('aria-keyshortcuts',shortcut.textContent);
+    } else key.removeAttribute('aria-keyshortcuts');
+    key.append(M.name(pitch));
     if (pitch % 12 === 0) {
       const label = document.createElement('span');
       label.className = 'key-octave';
@@ -76,8 +88,11 @@ function updateVisibleRange() {
   const first = Math.min(whiteNotes.length - 1, Math.floor((viewport.scrollLeft + 1) / whiteWidth));
   const last = Math.min(whiteNotes.length - 1, Math.max(first, Math.ceil((viewport.scrollLeft + viewport.clientWidth - 1) / whiteWidth) - 1));
   $('range').textContent = displayFull(whiteNotes[first]) + '–' + displayFull(whiteNotes[last]);
-  $('lower').disabled = viewport.scrollLeft <= 1;
-  $('higher').disabled = viewport.scrollLeft + viewport.clientWidth >= viewport.scrollWidth - 1;
+  $('octave').textContent = extendedKeys()
+    ? 'Octavas ' + (M.octave(shortcutBase)-1) + '–' + M.octave(shortcutBase)
+    : 'Octava ' + M.octave(shortcutBase);
+  $('lower').disabled = shortcutBase === minBase() && viewport.scrollLeft <= 1;
+  $('higher').disabled = shortcutBase === pianoEnd - 12 && viewport.scrollLeft + viewport.clientWidth >= viewport.scrollWidth - 1;
   $('zoomOut').disabled = pianoZoom === 0;
   $('zoomIn').disabled = pianoZoom === pianoZoomLevels.length - 1;
 }
@@ -102,16 +117,167 @@ function zoomKeyboard(delta) {
   pianoZoom = nextZoom;
   sizeKeyboard();
 }
+// Map the printed characters of a Spanish or US keyboard onto piano keys.
+const extendedKeys = () => $('pianoLayout').value !== 'classic';
+const minBase = () => extendedKeys() ? 60 : pianoStart;
+function keyboardMap() {
+  const keys = new Map();
+  const row = (letters,offsets) => [...letters].forEach((letter,i) => {
+    const midi = shortcutBase + offsets[i];
+    if (midi <= pianoEnd) keys.set(midi,letter);
+  });
+  if (extendedKeys()) {
+    row('zxcvbnm',[-12,-10,-8,-7,-5,-3,-1]);
+    row('sdghj',[-11,-9,-6,-4,-2]);
+    const es = $('pianoLayout').value === 'es';
+    row(es ? 'qwertyuiop`+' : 'qwertyuiop[]',[0,2,4,5,7,9,11,12,14,16,17,19]);
+    row(es ? '2356790¡' : '2356790=',[1,3,6,8,10,13,15,18]);
+  } else row('awsedftgyhujk',[0,1,2,3,4,5,6,7,8,9,10,11,12]);
+  return keys;
+}
+function shortcutHint() {
+  if (!extendedKeys()) return 'Teclado del ordenador · A S D F G H J K  /  W E T Y U';
+  return shortcutBase === 60
+    ? 'Teclado del ordenador · Z–M y Q–P · Negras en S D G H J y números'
+    : 'Teclado del ordenador · Z–M y Q–I · Negras en S D G H J y números';
+}
+let shortcutBase = 60;
+const pianoVoices = new Map();
+
+function updatePlayingNotes() {
+  const sounding = [...new Set([...pianoVoices.values()].map(voice => voice.midi))];
+  $('keyTip').textContent = sounding.length > 1
+    ? sounding.sort((a,b) => a-b).map(displayFull).join('  ·  ')
+    : shortcutHint();
+  $('keyTip').classList.toggle('chord',sounding.length > 1);
+}
 function panKeyboard(direction) {
+  shortcutBase = Math.max(minBase(), Math.min(72, shortcutBase + 12 * direction));
+  labelKeyboard();
   const viewport = $('pianoScroll');
-  viewport.scrollLeft += direction * whiteWidth * 7;
+  const start = whiteNotes.indexOf(shortcutBase - (extendedKeys() ? 12 : 0)) * whiteWidth;
+  viewport.scrollLeft = direction
+    ? viewport.scrollLeft + direction * 7 * whiteWidth
+    : start - Math.max(0, viewport.clientWidth - 8 * whiteWidth) / 2;
   updateVisibleRange();
 }
-function playPianoNote(midi) {
+
+function bindKey(key, midi) {
+  key.addEventListener('pointerdown', e => {
+    if (e.button !== 0) return;
+    key.setPointerCapture(e.pointerId);
+    playPianoNote(midi,'pointer-' + e.pointerId + '-' + midi);
+  });
+  for (const type of ['pointerup','pointercancel','lostpointercapture']) {
+    key.addEventListener(type, e => releasePianoKey('pointer-' + e.pointerId + '-' + midi, type === 'pointercancel'));
+  }
+  // Native keyboard / assistive activation without a pointer event.
+  key.addEventListener('click', e => { if (!e.detail) playPianoNote(midi); });
+}
+
+function releasePianoKey(id, force = false) {
+  const voice = pianoVoices.get(id);
+  if (!voice || (!force && voice.seconds)) return;
+  pianoVoices.delete(id);
+  clearTimeout(voice.timer);
+  if (voice.out && !voice.finished) {
+    const now = ctx.currentTime;
+    voice.out.gain.setTargetAtTime(0, now, .012);
+    for (const osc of voice.oscillators) osc.stop(now + .08);
+  }
+  if (![...pianoVoices.values()].some(other => other.midi === voice.midi)) {
+    pianoKeys.get(voice.midi).classList.remove('playing');
+  }
+  updatePlayingNotes();
+  if (pianoVoices.size && pianoSelected === voice.midi) {
+    pianoSelected = [...pianoVoices.values()].at(-1).midi;
+    setNote(pianoSelected);
+  }
+  if (!pianoVoices.size) muteUntil = performance.now() + 350;
+}
+function stopPiano() {
+  for (const id of pianoVoices.keys()) releasePianoKey(id,true);
+}
+async function playPianoNote(midi, id = 'repeat') {
+  releasePianoKey(id,true);
+  const seconds = Number($('pianoDuration').value) || (id === 'repeat' ? 1 : 0);
+  const voice = {midi, seconds, oscillators:[]};
+  pianoVoices.set(id,voice);
+  updatePlayingNotes();
   pianoSelected = midi;
   setNote(midi);
-  play(midi);
+  pianoKeys.get(midi).classList.add('playing');
+  muteUntil = Infinity;
+  clearReadout();
+  const ac = await audio();
+  if (pianoVoices.get(id) !== voice) return;
+  if (!ac) { releasePianoKey(id,true); return; }
+  const timbre = $('pianoSound').value;
+  const harmonics = {
+    soft: [.72,.18,.07,.03], brass: [.43,.25,.16,.09,.05,.02],
+    organ: [.48,.27,.03,.17,0,.05], sine: [1]
+  }[timbre];
+  const now = ac.currentTime;
+  const out = voice.out = ac.createGain();
+  out.gain.value = Number($('volume').value) * .0018;
+  out.connect(ac.destination);
+  let live = 0;
+  harmonics.forEach((amp,i) => {
+    if (!amp) return;
+    const oscillator = ac.createOscillator(), gain = ac.createGain();
+    const attack = timbre === 'brass' ? .045 : timbre === 'soft' ? .006 : .015;
+    oscillator.frequency.value = freq(midi) * (i+1);
+    gain.gain.setValueAtTime(0,now);
+    gain.gain.linearRampToValueAtTime(amp,now + attack);
+    if (timbre === 'soft') gain.gain.setTargetAtTime(amp * .12,now + attack,.55/(i+1));
+    oscillator.connect(gain).connect(out);
+    oscillator.start(now);
+    voice.oscillators.push(oscillator);
+    live++;
+    oscillator.onended = () => {
+      oscillator.disconnect();
+      gain.disconnect();
+      if (--live === 0) out.disconnect();
+    };
+  });
+  if (seconds) {
+    // Use the audio clock for duration, even if a repaint is delayed.
+    out.gain.setTargetAtTime(0, now + seconds - .055, .012);
+    for (const osc of voice.oscillators) osc.stop(now + seconds + .025);
+    voice.timer = setTimeout(() => { voice.finished = true; releasePianoKey(id,true); }, seconds * 1000);
+  }
 }
+function updateSoundSummary() {
+  const name = {soft:'Piano',brass:'Trompeta',organ:'Órgano',sine:'Tono puro'}[$('pianoSound').value];
+  const duration = Number($('pianoDuration').value);
+  $('soundSummary').textContent = name + ' · ' + (duration ? duration.toLocaleString('es-ES') + ' s' : 'Al soltar');
+}
+$('soundOptions').onclick = () => {
+  const panel = $('pianoOptions');
+  panel.hidden = !panel.hidden;
+  $('soundOptions').setAttribute('aria-expanded',String(!panel.hidden));
+};
+$('pianoLayout').addEventListener('change', () => {
+  stopPiano();
+  shortcutBase = 60;
+  if (pianoKeys.size) panKeyboard(0);
+});
+for (const id of ['pianoDuration','pianoSound','pianoLayout','pianoVolume']) {
+  $(id).addEventListener('change', () => {
+    updateSoundSummary();
+    if (mode === 'piano') $('soundOptions').focus({preventScroll:true});
+  });
+}
+$('pianoDuration').addEventListener('change',stopPiano);
+$('pianoSound').addEventListener('change',stopPiano);
+window.addEventListener('blur',stopPiano);
+function letterOf(e) {
+  // The key immediately after P is a dead accent on Spanish layouts.
+  if (e.key === 'Dead' && e.code === 'BracketLeft') return '`';
+  return e.key.toLowerCase();
+}
+document.addEventListener('keyup', e => releasePianoKey(e.code || letterOf(e)));
+
 function revealPianoKey(midi) {
   const viewport = $('pianoScroll');
   const key = pianoKeys.get(midi);
@@ -229,6 +395,7 @@ let phraseChoice = 0, phraseMenuSong, lastScorePhrase = -1;
 const speed = () => Number($('songSpeed').value) || 1;
 function songReady() {
   state('Elige una frase para practicar', notationTitle() + ' · afinación ±' + songTolerance + ' cents');
+  $('practice').dataset.songReady = '';
 }
 function updateSongTools() {
   const song = selectedSong();
@@ -239,7 +406,9 @@ function updateSongTools() {
     return;
   }
   $('practice').dataset.song = '';
-  $('songTitle').textContent = song.title;
+  $('songTitle').textContent = song.artist;
+  $('sourceArtist').textContent = song.artist + ' · ' + song.section;
+  $('tempoLabel').textContent = '♩ ' + Math.round(song.bpm * speed());
   $('songSection').textContent = song.section + ' · ' + song.barCount + ' compases · ♩ ' + Math.round(song.bpm * speed());
   $('songOriginal').href = 'https://www.youtube.com/watch?v=' + song.video;
   $('songSource').href = song.source;
@@ -264,7 +433,7 @@ function stopSongPreview() {
   clearTimers();
   silence();
   const song = selectedSong();
-  if (song && !active) {
+  if (song && !active && song === phraseMenuSong) {
     const phrase = song.phrases[phraseChoice] || song.phrases[0];
     setNote(phrase.notes[0]);
     songReady();
@@ -323,6 +492,45 @@ function drawBars(container, phraseIndex, highlight, expanded = false) {
   }
 }
 let scoreRows = [];
+let scoreZoom = 0;
+const zoomSteps = [.4,.5,.625,.8,1,1.25,1.6,2,2.5];
+function fitScore() {
+  if (!$('scoreDialog').open) return;
+  const body = $('scoreBody');
+  const style = getComputedStyle(body);
+  const width = body.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+  if (width <= 0) return;
+  const gap = parseFloat(style.columnGap);
+  const preferred = Math.min(width * .8, 350);
+  const min = Math.min(150, width / 2);
+  const max = Math.min(width, 630);
+  // After rotation, skip steps that would produce the same clamped size.
+  while (scoreZoom > 0 && preferred * zoomSteps[3 + scoreZoom] >= max - .1) scoreZoom--;
+  while (scoreZoom < 0 && preferred * zoomSteps[5 + scoreZoom] <= min + .1) scoreZoom++;
+  const measure = Math.max(min, Math.min(max, preferred * zoomSteps[4 + scoreZoom]));
+  const columns = Math.max(1, Math.floor((width + gap) / (2 * measure + gap)));
+  const current = scoreRows[lastScorePhrase]?.section;
+  const top = body.getBoundingClientRect().top;
+  const bottom = top + body.clientHeight;
+  const visible = el => el.getBoundingClientRect().bottom > top && el.getBoundingClientRect().top < bottom;
+  const anchor = current && visible(current) ? current : scoreRows.find(row => visible(row.section))?.section;
+  const offset = anchor ? anchor.getBoundingClientRect().top - top : 0;
+  body.style.setProperty('--measure',measure + 'px');
+  body.style.setProperty('--columns',columns);
+  if (anchor) {
+    body.scrollTop += anchor.getBoundingClientRect().top - top - Math.max(0,offset);
+    if (anchor === current && (active || previewingSong)) {
+      current.querySelector('rect')?.closest('svg').scrollIntoView({block:'nearest'});
+    }
+  }
+  $('scoreSmaller').disabled = scoreZoom <= -4 || measure <= min + .1;
+  $('scoreLarger').disabled = scoreZoom >= 4 || measure >= max - .1;
+  $('scoreFit').setAttribute('aria-pressed',String(scoreZoom === 0));
+}
+$('scoreSmaller').onclick = () => { scoreZoom--; fitScore(); };
+$('scoreLarger').onclick = () => { scoreZoom++; fitScore(); };
+$('scoreFit').onclick = () => { scoreZoom = 0; fitScore(); };
+if (window.ResizeObserver) new ResizeObserver(fitScore).observe($('scoreBody'));
 function refreshReader(part, note) {
   if (!$('scoreDialog').open) return;
   if (lastScorePhrase !== part && scoreRows[lastScorePhrase]) {
@@ -334,6 +542,9 @@ function refreshReader(part, note) {
   row.section.classList.add('current');
   drawBars(row.bars,part,note,true);
   if (lastScorePhrase !== part) row.section.scrollIntoView({block:'nearest'});
+  if (note >= 0 && row.bars.clientHeight > $('scoreBody').clientHeight) {
+    row.bars.querySelector('rect')?.closest('svg').scrollIntoView({block:'nearest'});
+  }
   lastScorePhrase = part;
   $('scoreReadout').hidden = !active;
   $('scoreStatus').textContent = $('phase').textContent;
@@ -366,6 +577,7 @@ function openScore() {
   lastScorePhrase = -1;
   dockMetronome($('metroReader'));
   $('scoreDialog').showModal();
+  fitScore();
   phrases(lastSongHighlight);
 }
 let lastSongHighlight = -1;
@@ -435,7 +647,7 @@ function dots() {
   el.setAttribute('aria-label', tuned + ' de ' + count + ' pasos afinados');
   phrases();
 }
-function state(text,sub,icon='♪',kind=''){ $('holdProgress').hidden=true; $('scoreStatus').textContent=text; $('phase').textContent=text;$('phaseSub').textContent=sub;$('phaseIcon').textContent=icon;$('phaseIcon').className='phase-ring '+kind}
+function state(text,sub,icon='♪',kind=''){ delete $('practice').dataset.songReady; $('holdProgress').hidden=true; $('scoreStatus').textContent=text; $('phase').textContent=text;$('phaseSub').textContent=sub;$('phaseIcon').textContent=icon;$('phaseIcon').className='phase-ring '+kind}
 function enableSettings(enabled){for(const id of ['exercise','openExercises','response','valveGroup'])$(id).disabled=!enabled}
 const isLongTone = () => $('exercise').value === 'long-tones';
 const isCumulative = () => $('exercise').value === 'cumulative-chromatic';
@@ -560,7 +772,7 @@ function idle(resetCheckpoint = true) {
   if (song) { songReady(); $('start').textContent = 'Practicar frase'; }
   else if (isLongTone()) state('Vamos con la primera', 'Sostén cada nota afinada durante 3 segundos.');
   else if (isCumulative()) state('Vamos con la primera', 'Añade una nota en cada paso. Afinación ±' + cumulativeTolerance + ' cents.');
-  else state('Vamos con la primera', 'Con micrófono o a tu ritmo.');
+  else state('Vamos con la primera', $('exercise').selectedOptions?.[0]?.dataset.summary || 'Con micrófono o a tu ritmo.');
   setNote(planned()[0][0]);
   dots();
 }
@@ -738,7 +950,10 @@ function startOrResume() {
   }
   if (!active) return begin();
 }
-function clearReadout(){$('holdProgress').value=0;lastHeard = null;$('scorePitch').textContent='';history=[];goodSince=0;goodFrames=0;$('feedbackNote').textContent='—';$('needle').style.opacity=0;$('cents').textContent='0 cents';$('tunerDetail').textContent='';document.querySelectorAll('.key.heard').forEach(k=>k.classList.remove('heard'))}
+function clearReadout(){$('holdProgress').value=0;lastHeard = null;$('scorePitch').textContent='';history=[];goodSince=0;goodFrames=0;$('feedbackNote').textContent='—';$('needle').style.opacity=0;$('cents').textContent='0 cents';$('tunerDetail').textContent = mode === 'tuner'
+    ? (micOn ? 'Toca una nota larga y observa la aguja.' : 'Activa el micrófono y toca una nota larga.') : '';
+  if (mode === 'tuner' && selected !== null) setNote(null);
+  document.querySelectorAll('.key.heard').forEach(k=>k.classList.remove('heard'))}
 function registerRelease() {
   if (!awaitingAttack || ++releaseFrames < 2) return;
   awaitingAttack = false;
@@ -783,7 +998,7 @@ function matched(m, ts) {
     if (phase === 'success') moveNote(1);
   }, 850);
 }
-function readPitch(hz,ts){const raw=69+12*Math.log2(hz/a);history.push(raw);if(history.length>3)history.shift();const m=history.slice().sort((x,y)=>x-y)[Math.floor(history.length/2)],rounded=Math.round(m),c=(m-rounded)*100;lastHeard=rounded;lastGood=ts;if($('scoreDialog').open && active && phase==='answer') $('scorePitch').textContent=displayFull(rounded)+' · '+(c>0?'+':'')+Math.round(c)+' cents';if(mode==='piano')$('feedbackTitle').textContent=M.match(m,selected,false,Number($('tolerance').value))?'Coincide con tu nota':'Tu nota: '+displayFull(selected);$('feedbackNote').textContent=displayFull(rounded);$('cents').textContent=(c>0?'+':'')+Math.round(c)+' cents';$('needle').style.left=(50+Math.max(-50,Math.min(50,c))*.95)+'%';$('needle').style.opacity=1;$('tunerDetail').textContent=hz.toFixed(1)+' Hz · piano '+full(rounded)+' · '+(Math.abs(c)<=Number($('tolerance').value)?'Afinada':c<0?'Sube un poco':'Baja un poco');for (const [midi, key] of pianoKeys) key.classList.toggle('heard', midi === rounded);if(mode==='tuner')setNote(rounded);matched(m,ts)}
+function readPitch(hz,ts){const raw=69+12*Math.log2(hz/a);history.push(raw);if(history.length>3)history.shift();const m=history.slice().sort((x,y)=>x-y)[Math.floor(history.length/2)],rounded=Math.round(m),c=(m-rounded)*100;lastHeard=rounded;lastGood=ts;if($('scoreDialog').open && active && phase==='answer') $('scorePitch').textContent=displayFull(rounded)+' · '+(c>0?'+':'')+Math.round(c)+' cents';if(mode==='piano')$('feedbackTitle').textContent=M.match(m,selected,false,Number($('tolerance').value))?'Coincide con tu nota':'Tu nota: '+displayFull(selected);$('feedbackNote').textContent=displayFull(rounded);$('cents').textContent=(c>0?'+':'')+Math.round(c)+' cents';$('needle').style.left=(50+Math.max(-50,Math.min(50,c))*.95)+'%';$('needle').style.opacity=1;$('tunerDetail').textContent=hz.toFixed(1)+' Hz · piano '+full(rounded)+' · '+(Math.abs(c)<=Number($('tolerance').value)?'Afinada':c<0?'Sube un poco':'Baja un poco');for (const [midi, key] of pianoKeys) key.classList.toggle('heard', midi === rounded);if(mode==='tuner' && selected !== rounded)setNote(rounded);matched(m,ts)}
 function micHasSignal() {
   return micOn && !micTrack?.muted && ctx?.state === 'running';
 }
@@ -918,6 +1133,8 @@ function changeMode(nextMode) {
   stopSongPreview();
   if (active) idle();
   silence();
+  stopPiano();
+  if (!$('pianoOptions').hidden) $('soundOptions').click();
   mode = nextMode;
   $('app').dataset.view = mode;
   document.querySelectorAll('[data-mode]').forEach(tab => {
@@ -927,13 +1144,13 @@ function changeMode(nextMode) {
   });
   for (const name of ['practice', 'piano', 'tuner']) $(name).hidden = name !== mode;
   const tuner = mode === 'tuner';
-  $('noteHeading').textContent = tuner ? 'Afinador' : 'Tu nota';
   $('tunerDetail').hidden = !tuner;
+  const target = tuner ? $('tunerMeter') : $('notePanel');
+  target.append($('feedback'),$('tunerDetail'),$('message'));
   if (tuner) {
-    $('tuner').append($('notePanel'));
+    $('tunerReference').textContent = 'La4 = ' + a + ' Hz';
     setNote(null);
   } else {
-    $('layout').prepend($('notePanel'));
     if (mode === 'piano') {
       if (!pianoKeys.size) buildKeyboard();
       labelKeyboard();
@@ -975,27 +1192,27 @@ $('songPhrase').onchange = () => {
 };
 $('previousNote').onclick = () => moveNote(-1);
 $('nextNote').onclick = () => moveNote(1);
-$('stop').onclick=idle;$('replay').onclick=()=>{if(active)reference()};$('repeatNote').onclick=()=>play(pianoSelected);$('mic').onclick=()=>micOn?stopMic():startMic();$('exercise').onchange=idle;$('valveGroup').onchange=idle;
+$('stop').onclick=idle;$('replay').onclick=()=>{if(active)reference()};$('repeatNote').onclick=()=>playPianoNote(pianoSelected);$('mic').onclick=()=>micOn?stopMic():startMic();$('exercise').onchange=idle;$('valveGroup').onchange=idle;
 $('lower').onclick = () => panKeyboard(-1);
 $('higher').onclick = () => panKeyboard(1);
 $('zoomOut').onclick = () => zoomKeyboard(-1);
 $('zoomIn').onclick = () => zoomKeyboard(1);
 $('pianoScroll').addEventListener('scroll', updateVisibleRange);
 window.addEventListener('resize', () => { if (mode === 'piano') sizeKeyboard(); });
-$('reference').onchange=()=>{const v=Number($('reference').value);a=Number.isFinite(v)?Math.min(450,Math.max(430,v||440)):440;$('reference').value=a;history=[];goodSince=0;goodFrames=0};$('tolerance').onchange=()=>{goodSince=0;goodFrames=0};
+$('reference').onchange=()=>{const v=Number($('reference').value);a=Number.isFinite(v)?Math.min(450,Math.max(430,v||440)):440;$('reference').value=a;$('tunerReference').textContent='La4 = '+a+' Hz';history=[];goodSince=0;goodFrames=0};$('tolerance').onchange=()=>{goodSince=0;goodFrames=0};
 document.querySelectorAll('[data-mode]').forEach((t,i)=>{t.onclick=()=>changeMode(t.dataset.mode);t.onkeydown=e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const tabs=[...document.querySelectorAll('[data-mode]')],j=e.key==='Home'?0:e.key==='End'?2:(i+(e.key==='ArrowRight'?1:2))%3;changeMode(tabs[j].dataset.mode);tabs[j].focus()}});
 document.addEventListener('keydown', e => {
   if (mode !== 'piano' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
-  const offset = 'awsedftgyhujk'.indexOf(e.key.toLowerCase());
-  if (offset < 0) return;
-  const viewport = $('pianoScroll');
-  const firstWhite = Math.min(whiteNotes.length - 1, Math.floor((viewport.scrollLeft + 1) / whiteWidth));
-  const midi = Math.min(whiteNotes[firstWhite], pianoEnd - 12) + offset;
+  const letter = letterOf(e);
+  const entry = [...keyboardMap()].find(([,key]) => key === letter);
+  if (!entry || e.isComposing) return;
+  const [midi] = entry;
   e.preventDefault();
-  playPianoNote(midi);
+  playPianoNote(midi,e.code || letter);
   revealPianoKey(midi);
 });
 function suspendPractice() {
+  stopPiano();
   stopSongPreview();
   pausePractice();
   silence();
@@ -1007,6 +1224,7 @@ document.addEventListener('visibilitychange', () => {
   lastFrame = 0;
   releaseFrames = 0;
   if (document.hidden) {
+    stopPiano();
     saveCheckpoint();
     releaseScreen();
   } else {
@@ -1031,7 +1249,7 @@ function syncSoundSwitch() {
   button.title = label;
   button.innerHTML = '<span class="switch-option'+(brass?' chosen':'')+'" aria-hidden="true">🎺</span><span class="switch-track" aria-hidden="true"><i></i></span><span class="switch-option'+(brass?'':' chosen')+'" aria-hidden="true">🎹</span>';
 }
-const preferenceIds=['sound','volume','reference','tolerance','exercise','response','valveGroup'];
+const preferenceIds=['sound','volume','reference','tolerance','exercise','response','valveGroup','pianoSound','pianoDuration','pianoLayout'];
 function savePreferences(){try{localStorage.setItem('trompeta-preferences',JSON.stringify({...Object.fromEntries(preferenceIds.map(k=>[k,$(k).value])),concertView,switchDefaults:1}))}catch{}}
 try{const saved=JSON.parse(localStorage.getItem('trompeta-preferences')||'{}');concertView=saved.concertView===true;for(const id of preferenceIds)if(saved[id]!==undefined){const el=$(id);el.value=String(saved[id]);if(!el.value)el.value=el.tagName==='SELECT'?el.options[0].value:id==='volume'?'60':'440'}if(saved.switchDefaults!==1){$('response').value='trumpet';$('sound').value='brass'}a=Math.min(450,Math.max(430,Number($('reference').value)||440));$('reference').value=a}catch{$('response').value='trumpet';$('sound').value='brass'}
 $('response').addEventListener('change',()=>{goodSince=0;goodFrames=0;history=[]});
@@ -1047,4 +1265,114 @@ for (const prefix of ['notation','reader']) {
 }
 $('holdProgress').max = P.longToneHoldMs;
 syncNotation();syncSoundSwitch();savePreferences();idle(false);restorePausedPractice();
+$('pianoVolume').value = $('volume').value;
+for (const [source,other] of [['volume','pianoVolume'],['pianoVolume','volume']]) {
+  $(source).addEventListener('input', () => {
+    $(other).value = $(source).value;
+    for (const voice of pianoVoices.values()) {
+      if (voice.out) voice.out.gain.setTargetAtTime(Number($('volume').value)*.0018,ctx.currentTime,.01);
+    }
+    savePreferences();
+  });
+}
+
+// Keep explanations available to keyboard and touch users as well as on hover.
+const help = {
+  bb: 'Si♭ muestra la nota escrita para tu trompeta. Cuando lees Do y lo tocas, en el piano suena Si♭.',
+  concert: 'Do muestra el sonido real, como en el piano. Si aquí lees Do, en tu trompeta en Si♭ debes tocar Re.',
+  notation: 'Elige Si♭ para leer la partitura de trompeta o Do para ver la nota que suena en el piano, un tono más baja. La digitación y el audio se mantienen.',
+  valves: 'Pulsa solo los círculos oscuros. Usa el índice para el 1, el corazón para el 2 y el anular para el 3. «Al aire» o 0 significa que no pulsas ninguno.',
+  cents: 'Un semitono tiene 100 cents. Apunta al centro, 0. Si la aguja está a la izquierda, sube un poco la nota. Si está a la derecha, bájala.',
+  piano: 'En el ordenador, Z X C V B N M son las blancas graves y S D G H J las negras. Sigue con Q W E R T Y U y los números 2 3 5 6 7. Elige «Hasta soltar» para sostener acordes. La ficha muestra la última nota pulsada.',
+  tempo: 'Los BPM son pulsos por minuto. A 60 BPM oyes un pulso por segundo. El acento marca el primer pulso de cada grupo.',
+};
+function explanation(key) {
+  const song = selectedSong();
+  if (key === 'piano' && !extendedKeys()) return 'Toca las blancas con A S D F G H J K y las negras con W E T Y U. Cambia a Ampliado para disponer de dos octavas. Las flechas cambian la octava y − o + ajustan el ancho.';
+  if (key === 'pitch') {
+    const pair = selected === null ? 'Do4 en la trompeta suena como Si♭3 en el piano.'
+      : writtenNoteName(selected) + M.octave(selected+2) + ' en la trompeta suena como ' +
+        concertNoteName(selected) + M.octave(selected) + ' en el piano.';
+    return pair + ' Si♭ muestra la nota escrita y Do el sonido real. El número indica la octava. ♯ sube un semitono y ♭ lo baja.';
+  }
+  if (key === 'practice') return song
+    ? 'Elige una frase y escucha cómo suena. Al practicar, repite las notas en orden. Los números bajo el pentagrama indican los pistones y el 0 significa al aire.'
+    : P.guided($('exercise').value)
+      ? 'Escucha cada paso y repítelo en orden. El micrófono comprueba la afinación. También puedes avanzar con Siguiente. Los pasos afinados se marcan en verde.'
+      : 'Escucha la nota e imítala. Puedes avanzar con Siguiente o activar el micrófono para comprobar la afinación.';
+  if (key === 'song') return ($('exercise').value === 'manisero'
+    ? 'Son cubano de Moisés Simons. Ocho compases del tema en Fa de concierto y cuatro de respuesta creados para practicar. Escucha a Louis Armstrong en Referencias. '
+    : (song?.artist || 'Escucha la melodía') + '. ') + 'Baja el tempo al 50 % para escuchar a media velocidad sin cambiar las notas.';
+  return help[key];
+}
+function initHints() {
+  let current, hideTimer;
+  function hide() {
+    clearTimeout(hideTimer);
+    if (!current) return;
+    current.tip.hidden = true;
+    current = null;
+  }
+  function deferHide() { hideTimer = setTimeout(hide, 160); }
+  function place() {
+    if (!current) return;
+    const {trigger,tip} = current;
+    const rect = trigger.getBoundingClientRect();
+    const x = Math.max(10, Math.min(document.documentElement.clientWidth - tip.offsetWidth - 10,
+      rect.left + (rect.width - tip.offsetWidth)/2));
+    const y = rect.bottom + 8 + tip.offsetHeight > window.innerHeight - 10
+      ? rect.top - tip.offsetHeight - 8 : rect.bottom + 8;
+    tip.style.left = x + 'px';
+    tip.style.top = Math.max(8, y) + 'px';
+  }
+  document.querySelectorAll('[data-help]').forEach((trigger,i) => {
+    const tip = document.createElement('div');
+    tip.id = 'hint-' + i;
+    tip.className = 'hint';
+    tip.hidden = true;
+    tip.setAttribute('role','tooltip');
+    tip.textContent = explanation(trigger.dataset.help);
+    trigger.setAttribute('aria-describedby',tip.id);
+    document.body.append(tip);
+    function show() {
+      clearTimeout(hideTimer);
+      if (current?.trigger !== trigger) {
+        hide();
+        (trigger.closest('dialog') || document.body).append(tip);
+        current = {trigger,tip};
+      }
+      tip.textContent = explanation(trigger.dataset.help);
+      tip.hidden = false;
+      place();
+    }
+    trigger.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') show(); });
+    trigger.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') deferHide(); });
+    trigger.addEventListener('focus', () => { if (trigger.matches(':focus-visible')) show(); });
+    trigger.addEventListener('blur', () => { if (current?.trigger === trigger) hide(); });
+    if (trigger.classList.contains('info')) {
+      let closeOnClick = false;
+      trigger.addEventListener('pointerdown', e => {
+        closeOnClick = e.pointerType !== 'mouse' && current?.trigger === trigger;
+      });
+      trigger.addEventListener('click', e => {
+        if (e.detail && closeOnClick) hide();
+        else show();
+      });
+    }
+    tip.addEventListener('pointerenter', () => clearTimeout(hideTimer));
+    tip.addEventListener('pointerleave',deferHide);
+  });
+  document.addEventListener('keydown', e => {
+    if (current && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); hide(); }
+  },true);
+  document.addEventListener('pointerdown', e => {
+    if (current && !current.trigger.contains(e.target) && !current.tip.contains(e.target)) hide();
+  });
+  document.addEventListener('close',hide,true);
+  document.addEventListener('scroll',hide,true);
+  window.addEventListener('resize',hide);
+}
+
+updateSoundSummary();
+initHints();
 })();

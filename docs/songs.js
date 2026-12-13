@@ -13,7 +13,27 @@
     [tie(last, 4)]
   ];
   const gardeniasTheme = [[69, 1], ...eighths(64, 65, 68, 69, 68, 69)];
+  // El manisero: first eight bars in concert F (written G), followed by
+  // a four-bar brass response composed for this exercise.
+  const call = [rest(1), [65,1], [60,1], [62,1]];
+  const answer = [[64,.5], [62,.5], tie(62,.5), [62,.5], [60,1]];
+  const streetCry = [rest(1), [69,1], [72,2]];
   const songs = {
+    manisero: {
+      title: 'El manisero', artist: 'Moisés Simons', section: 'Pregón y respuesta de metales',
+      bpm: 120, video: 'WTveDmyftXU',
+      source: 'https://media.virtualsheetmusic.com/dwnflpr/HL-18611.pdf',
+      groups: [
+        ['Entrada', call, [rest(1), ...answer]],
+        ['Repite el motivo', call, [rest(1), ...answer]],
+        ['Pregón', streetCry, [tie(72,1), ...answer]],
+        ['Eco del pregón', streetCry, [tie(72,1), ...answer]],
+        ['Metales · síncopa', [rest(.5), ...eighths(65,69,72), tie(72,1), [69,1]],
+          [rest(.5), ...eighths(67,69,67), [64,1], [60,1]]],
+        ['Metales · cierre', [rest(.5), ...eighths(65,69,72), tie(72,.5), ...eighths(69,67,64)],
+          [[65,1], rest(.5), [60,.5], [65,2]]]
+      ]
+    },
     lloraras: {
       title: 'Llorarás', artist: 'Dimensión Latina', section: 'Entrada de metales y mambo',
       bpm: 200, video: 'sGiyEZicciQ',

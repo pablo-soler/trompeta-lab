@@ -10,6 +10,21 @@ Abre el enlace y selecciona un ejercicio. Puedes practicar manualmente en los mo
 
 El audio se analiza en el navegador. Los ajustes y ejercicios favoritos se guardan en el navegador de cada dispositivo y dirección web. Si cambias de dominio, la nueva dirección empieza con sus propios ajustes.
 
+## Piano y repertorio
+
+En **Piano**, abre el control que muestra el sonido y la duración para cambiar el timbre, el volumen y la distribución del teclado. Elige **Hasta soltar** para mantener acordes. La ficha de digitación sigue la última nota pulsada que todavía esté sonando.
+
+| Registro inicial | Teclas blancas | Teclas negras |
+| --- | --- | --- |
+| Grave | Z X C V B N M | S D G H J |
+| Agudo | Q W E R T Y U I O P y las dos teclas siguientes | 2 3 5 6 7 9 0 y la tecla a la izquierda de retroceso |
+
+En la distribución española, las últimas dos blancas corresponden al acento grave y a +. La última negra corresponde a ¡. También puedes elegir el teclado estadounidense o el clásico de A a K. Las flechas desplazan el piano y los atajos por octavas. Desliza las teclas horizontalmente para cambiar la zona visible.
+
+[El manisero](https://pablo-soler.github.io/trompeta-lab/#manisero) de Moisés Simons combina ocho compases adaptados a Fa de concierto con cuatro de respuesta de metales creados para la práctica. Puedes consultar la [partitura de referencia](https://media.virtualsheetmusic.com/dwnflpr/HL-18611.pdf) y escuchar la [versión de Louis Armstrong](https://www.youtube.com/watch?v=WTveDmyftXU).
+
+En **Ampliar**, usa **−** y **+** para cambiar el tamaño de los compases y **Ajustar** para recuperar el tamaño automático. La partitura se reorganiza al girar el móvil.
+
 ## Publicar una copia
 
 Los siete archivos de [docs](docs/) forman la web completa. Se pueden servir directamente, sin instalar dependencias ni mantener un backend.

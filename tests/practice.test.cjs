@@ -54,14 +54,19 @@ for (const random of [() => 0, () => 0.999999, Math.random]) {
 assert.deepEqual(P.build('harmonics')[1],[58,65]);
 assert.deepEqual(P.build('lloraras').slice(0,2),[[57,60,59,62,64,64],[62,64,65,69,68,64]]);
 assert.deepEqual(P.build('gardenias')[0],[69,64,65,68,69,68,69,65,61]);
-for(const id of ['lloraras','gardenias'])for(const phrase of S.get(id).phrases){
+for(const id of ['lloraras','gardenias','manisero'])for(const phrase of S.get(id).phrases){
  assert.ok(phrase.notes.length>2);
  for(const note of phrase.notes)assert.ok(Object.hasOwn(M.fingers,note+2));
 }
 assert.equal(S.get('lloraras').phrases[0].events.at(-1).beats,2.5);
 assert.equal(S.get('lloraras').barCount,16);
 assert.equal(S.get('gardenias').barCount,17);
-for(const id of ['lloraras','gardenias']){
+assert.ok(P.guided('manisero'));
+assert.equal(S.get('manisero').barCount,12);
+assert.equal(P.build('manisero').length,6);
+assert.deepEqual(P.build('manisero')[2],[69,72,64,62,62,60]);
+assert.equal(S.get('manisero').phrases[2].events[2].beats,3);
+for(const id of ['lloraras','gardenias','manisero']){
  const song=S.get(id);
  let beat=0;
  for(const phrase of song.phrases){
@@ -78,7 +83,7 @@ function harness(micAvailable=true, {session = new Map(), wakeLock} = {}){
  class El{constructor(id){this.id=id;this.value='';this.disabled=false;this.hidden=false;this.style={};this.dataset={};this.children=[];this.tagName='SELECT';this.textContent='';this.classList={toggle(){},add(){},remove(){}};this.options=[{value:''}]}append(n){this.children.push(n)}replaceChildren(){this.children=[]}setAttribute(){}addEventListener(type,cb){(events[this.id+type]||=[]).push(cb)}}
  const ids=[...fs.readFileSync('docs/index.html','utf8').matchAll(/id="([^"]+)"/g)].map(x=>x[1]),els=Object.fromEntries(ids.map(id=>[id,new El(id)]));
  Object.entries({exercise:'pairs-up',response:'trumpet',valveGroup:'',sound:'soft',volume:'60',reference:'440',tolerance:'25'}).forEach(([k,v])=>els[k].value=v);
- const audioNode=()=>({gain:{value:0,setValueAtTime(){},exponentialRampToValueAtTime(){}},frequency:{},connect(){return this},disconnect(){},start(){},stop(){}});
+ const audioNode=()=>({gain:{value:0,setValueAtTime(){},exponentialRampToValueAtTime(){},linearRampToValueAtTime(){},setTargetAtTime(){}},frequency:{},connect(){return this},disconnect(){},start(){},stop(){}});
  class AudioContext{constructor(){this.state='running';this.currentTime=0;this.sampleRate=48000;context=this}addEventListener(){}async resume(){this.state='running'}createGain(){return audioNode()}createOscillator(){return audioNode()}createMediaStreamSource(){return audioNode()}createAnalyser(){return {...audioNode(),getFloatTimeDomainData(){}}}}
  class Track extends EventTarget {
    readyState = 'live';
@@ -87,11 +92,41 @@ function harness(micAvailable=true, {session = new Map(), wakeLock} = {}){
  }
  const c={console,Float32Array,Math,performance:{now:()=>now},AudioContext,Music:M,Practice:P,Songs:S,document:{getElementById:id=>els[id],createElement:()=>new El(''),createElementNS:()=>new El(''),querySelectorAll:()=>[],addEventListener(type, cb){pageEvents[type]=cb},activeElement:{tagName:'BODY'}},navigator:{wakeLock,mediaDevices:{getUserMedia:async()=>{if(!micAvailable){const e=Error();e.name='NotAllowedError';throw e}micRequests++; const track = currentTrack = new Track();return {getTracks:()=>[track],getAudioTracks:()=>[track]}}}},localStorage:{getItem:()=>null,setItem(){}},sessionStorage:{getItem:key=>session.get(key),setItem:(key,value)=>session.set(key,value),removeItem:key=>session.delete(key)},requestAnimationFrame:()=>1,cancelAnimationFrame(){},setTimeout:(fn,ms)=>{const id=nextId++;timers.set(id,{fn,ms});return id},clearTimeout:id=>timers.delete(id),addEventListener(type, cb){windowEvents[type]=cb}};
  c.initMetronome = () => () => {};
- c.window=c;vm.createContext(c);vm.runInContext(fs.readFileSync('docs/app.js','utf8').replace(/\}\)\(\);\s*$/,`window.test={begin,matched,readPitch,reference,idle,stopMic,startMic,registerRelease,get:()=>({active,phase,index,answerPos,selected,scored:scoredNotes.size,sequence,strict,micOn,awaitingAttack})};})();`),c);
+ c.window=c;vm.createContext(c);vm.runInContext(fs.readFileSync('docs/app.js','utf8').replace(/\}\)\(\);\s*$/,`window.test={keyboardMap,pianoKeys,pianoVoices,playPianoNote,releasePianoKey,stopPiano,begin,matched,readPitch,reference,idle,stopMic,startMic,registerRelease,get:()=>({active,phase,index,answerPos,selected,scored:scoredNotes.size,sequence,strict,micOn,awaitingAttack})};})();`),c);
  return {els,t:c.test,async flush(){await Promise.resolve();await Promise.resolve();await Promise.resolve()},async timer(){const [id,v]=timers.entries().next().value||[];assert.ok(v,'expected timer');timers.delete(id);now+=v.ms;v.fn();await this.flush()},feed(midi,cents=0,frames=14){for(let i=0;i<frames;i++){now+=75;c.test.readPitch(M.frequency(midi)*2**(cents/1200),now)}},visibility(hidden){c.document.hidden=hidden;pageEvents.visibilitychange()},pagehide(){windowEvents.pagehide()},get track(){return currentTrack},get context(){return context},
  get micRequests(){return micRequests},get micStops(){return micStops},get now(){return now},set now(v){now=v}};
 }
 (async()=>{
+ const piano = harness();
+ const {t,els} = piano;
+ els.pianoLayout.value = 'es';
+ const keys = t.keyboardMap();
+ assert.equal(keys.size,32);
+ assert.deepEqual([...Array(32)].map((_,i)=>keys.get(i+48)).join(''),"zsxdcvgbhnjmq2w3er5t6y7ui9o0p`¡+");
+ els.pianoLayout.value = 'us';
+ assert.equal(t.keyboardMap().get(79),']');
+ els.pianoLayout.value = 'classic';
+ assert.equal(t.keyboardMap().get(60),'a');
+ assert.equal(t.keyboardMap().get(72),'k');
+ els.pianoSound.value = 'sine';
+ els.pianoDuration.value = 'hold';
+ for (const midi of [60,64,67]) t.pianoKeys.set(midi, new els.start.constructor('key'));
+ await Promise.all([t.playPianoNote(60,'a'),t.playPianoNote(64,'d'),t.playPianoNote(67,'g')]);
+ assert.equal(t.pianoVoices.size,3);
+ t.releasePianoKey('g');
+ assert.equal(t.get().selected,64);
+ assert.deepEqual([...t.pianoVoices.keys()],['a','d']);
+ t.stopPiano();
+ assert.equal(t.pianoVoices.size,0);
+ els.pianoDuration.value = '2';
+ await t.playPianoNote(60,'a');
+ t.releasePianoKey('a');
+ assert.equal(t.pianoVoices.size,1);
+ const startTime = piano.now;
+ await piano.timer();
+ assert.equal(piano.now-startTime,2000);
+ assert.equal(t.pianoVoices.size,0);
+ console.log('Passed: ES/US and classic piano mappings, polyphony, independent release and fixed duration.');
  const cumulative = harness();
  cumulative.els.exercise.value = 'cumulative-chromatic';
  cumulative.els.exercise.onchange();
