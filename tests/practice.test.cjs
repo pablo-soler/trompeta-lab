@@ -245,6 +245,16 @@ function harness(micAvailable=true, {session = new Map(), wakeLock} = {}){
  chromatic.els.previousNote.onclick(); await chromatic.flush(); await chromatic.timer();
  assert.equal(chromatic.t.get().selected, firstTarget, 'going back retains the same random target');
  chromatic.t.idle();
+ for (const sign of [-1,1]) {
+   const beginner = harness();
+   beginner.els.tolerance.value = '40';
+   await beginner.t.begin(); await beginner.flush(); await beginner.timer();
+   beginner.feed(65,sign * 41);
+   assert.equal(beginner.t.get().scored,0);
+   beginner.feed(65,sign * 39);
+   assert.equal(beginner.t.get().scored,1);
+   beginner.t.idle();
+ }
  const notation=harness();
  await notation.t.begin();await notation.flush();await notation.timer();
  const fingering=notation.els.fingering.textContent;

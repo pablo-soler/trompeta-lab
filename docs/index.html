@@ -247,7 +247,8 @@ main{max-width:1220px;padding-top:0}
 .catalog-favorite:hover{background:var(--bg)}
 /* Full-size meter shares the practice grid */
 [data-view=tuner] .note-panel{align-self:stretch}
-[data-view=tuner] .staff{flex:1}
+/* Keep the pitch-dependent SVG viewBox out of the tuner grid's sizing. */
+[data-view=tuner] .staff{flex:1 1 0px;min-height:0}
 #tunerMeter{display:flex;flex-direction:column;justify-content:center;flex:1;text-align:center}
 #tuner .feedback{display:contents}
 #tuner .feedback-top{justify-content:center;align-items:center;flex-direction:column;gap:4px}
@@ -519,6 +520,7 @@ main[data-view=piano]{max-width:none}
   .score-heading h2{font-size:18px}
   .score-bar button{min-height:36px}
 }
+@media(max-width:760px){.settings-grid .setting:last-child{grid-column:1/-1}}
 </style></head><body><main id="app" data-view="practice">
 <header class="top"><a class="brand" href="#" style="text-decoration:none;color:inherit" aria-label="Trompeta Lab, inicio"><span class="logo" aria-hidden="true"><svg viewBox="0 0 36 36" width="82%" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round"><g transform="rotate(-18 18 18)"><path d="M3 14v4m0-2h18q6 0 10-6v15q-4-6-10-6H10a3 3 0 0 0 0 6h9a3 3 0 0 0 3-3v-3M10 12v10m4-10v10m4-10v10M9 11h2m2 0h2m2 0h2"/></g></svg></span>Trompeta Lab</a><div id="metroHome"><div class="metro" id="metronome">
 <button id="metroPlay" type="button" aria-label="Iniciar metrónomo" aria-pressed="false"><span aria-hidden="true"></span></button>
@@ -628,7 +630,7 @@ main[data-view=piano]{max-width:none}
   <div id="tunerMeter"></div>
 </div>
 </section></div>
-<details class="settings"><summary>Ajustes</summary><div class="settings-grid"><label class="setting">Responder con<select id="response"><option value="trumpet">Trompeta</option><option value="voice">Voz</option></select></label><div class="setting"><span>Sonido de práctica</span><select id="sound" hidden aria-hidden="true" tabindex="-1"><option value="brass">Trompeta sintética</option><option value="soft">Piano suave</option></select><button class="instrument-switch" id="soundToggle" type="button" role="switch" aria-checked="true" aria-label="Sonido de trompeta. Cambiar a piano" title="Sonido de trompeta · cambiar a piano"><span class="switch-option chosen" aria-hidden="true">🎺</span><span class="switch-track" aria-hidden="true"><i></i></span><span class="switch-option" aria-hidden="true">🎹</span></button></div><label class="setting">Volumen<input type="range" id="volume" min="0" max="100" value="60"></label><label class="setting">La de referencia (Hz)<input type="number" id="reference" min="430" max="450" value="440"></label><label class="setting">Precisión (cents)<select id="tolerance"><option value="25">Inicial · ±25</option><option value="15">Media · ±15</option><option value="8">Alta · ±8</option></select></label></div><p class="settings-note">La voz se acepta en cualquier octava. El micrófono se procesa en este navegador; no se graba.</p></details><footer class="rule"><span>Do en trompeta = Si♭ en piano.</span></footer>
+<details class="settings"><summary>Ajustes</summary><div class="settings-grid"><label class="setting">Responder con<select id="response"><option value="trumpet">Trompeta</option><option value="voice">Voz</option></select></label><div class="setting"><span>Sonido de práctica</span><select id="sound" hidden aria-hidden="true" tabindex="-1"><option value="brass">Trompeta sintética</option><option value="soft">Piano suave</option></select><button class="instrument-switch" id="soundToggle" type="button" role="switch" aria-checked="true" aria-label="Sonido de trompeta. Cambiar a piano" title="Sonido de trompeta · cambiar a piano"><span class="switch-option chosen" aria-hidden="true">🎺</span><span class="switch-track" aria-hidden="true"><i></i></span><span class="switch-option" aria-hidden="true">🎹</span></button></div><label class="setting">Volumen<input type="range" id="volume" min="0" max="100" value="60"></label><label class="setting">La de referencia (Hz)<input type="number" id="reference" min="430" max="450" value="440"></label><label class="setting">Precisión (cents)<select id="tolerance"><option value="40">Primeros pasos · ±40</option><option value="25" selected>Inicial · ±25</option><option value="15">Media · ±15</option><option value="8">Alta · ±8</option></select></label></div><p class="settings-note">La voz se acepta en cualquier octava. El micrófono se procesa en este navegador; no se graba.</p></details><footer class="rule"><span>Do en trompeta = Si♭ en piano.</span></footer>
 </main>
 <dialog id="exerciseCatalog" aria-labelledby="exerciseCatalogTitle">
   <header class="catalog-header">
