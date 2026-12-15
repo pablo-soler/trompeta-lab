@@ -238,7 +238,13 @@ async function playPianoNote(midi, id = 'repeat') {
     oscillator.frequency.value = freq(midi) * (i+1);
     gain.gain.setValueAtTime(0,now);
     gain.gain.linearRampToValueAtTime(amp,now + attack);
-    if (timbre === 'soft') gain.gain.setTargetAtTime(amp * .12,now + attack,.55/(i+1));
+    if (timbre === 'soft') {
+      // The hammer attack fades first. Bass strings ring longer than treble
+      // strings, and upper partials die away faster than the fundamental.
+      const decay = 1.12 * 2 ** ((60 - midi) / 30) / (1 + i * .65);
+      gain.gain.setTargetAtTime(amp * .46, now + attack, .11 / (i + 1));
+      gain.gain.setTargetAtTime(0, now + attack + .21, decay);
+    }
     oscillator.connect(gain).connect(out);
     oscillator.start(now);
     voice.oscillators.push(oscillator);
@@ -1295,7 +1301,7 @@ const help = {
   notation: 'Elige Si♭ para leer la partitura de trompeta o Do para ver la nota que suena en el piano, un tono más baja. La digitación y el audio se mantienen.',
   valves: 'Pulsa solo los círculos oscuros. Usa el índice para el 1, el corazón para el 2 y el anular para el 3. «Al aire» o 0 significa que no pulsas ninguno.',
   cents: 'Un semitono tiene 100 cents. Apunta al centro, 0. Si la aguja está a la izquierda, sube un poco la nota. Si está a la derecha, bájala.',
-  piano: 'En el ordenador, Z X C V B N M son las blancas graves y S D G H J las negras. Sigue con Q W E R T Y U y los números 2 3 5 6 7. Con «Hasta soltar», cada nota dura mientras mantengas pulsada su tecla. La ficha muestra la última nota pulsada.',
+  piano: 'En el ordenador, Z X C V B N M son las blancas graves y S D G H J las negras. Sigue con Q W E R T Y U y los números 2 3 5 6 7. Con «Hasta soltar», el piano se apaga poco a poco. La trompeta, el órgano y el tono puro se mantienen hasta que sueltes la tecla.',
   tempo: 'Los BPM son pulsos por minuto. A 60 BPM oyes un pulso por segundo. El acento marca el primer pulso de cada grupo.',
 };
 function explanation(key) {
